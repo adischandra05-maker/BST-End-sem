@@ -10,7 +10,7 @@ import {
   SlidersHorizontal,
   Sparkles,
 } from 'lucide-react';
-import { AppViewId, UserSession } from './LoginPage';
+import { AppViewId, UserSession } from '../types/auth';
 import { KpiMetrics } from '../types/hr';
 import { Tactile3DButton } from './Tactile3DButton';
 
@@ -84,6 +84,13 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
   onOpenOptions,
   onSignOut,
 }) => {
+  const [avatarFailed, setAvatarFailed] = React.useState(false);
+  const initials = session.name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() ?? '')
+    .join('') || 'HR';
+
   return (
     <>
       {/* Mobile / Tablet Compact Horizontal View Bar */}
@@ -115,15 +122,35 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
         className="hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col lg:justify-between lg:border-r lg:border-[#D8C9FF]/12 lg:bg-[#121129] lg:p-5"
       >
         <div className="space-y-6">
-          {/* Active User Session Card */}
+          {/* Active Google User Session Card */}
           <div className="rounded-2xl border border-[#D8C9FF]/14 bg-[#19173A]/70 p-4">
-            <div className="font-mono text-[10px] uppercase tracking-wider text-[#53DCCB]">
-              Signed In
+            <div className="flex items-center gap-3">
+              {session.photoURL && !avatarFailed ? (
+                <img
+                  src={session.photoURL}
+                  alt={session.name}
+                  referrerPolicy="no-referrer"
+                  onError={() => setAvatarFailed(true)}
+                  className="h-10 w-10 shrink-0 rounded-full border border-[#9B70FF]/45 object-cover"
+                />
+              ) : (
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#9B70FF]/45 bg-[#30205C] font-serif text-sm font-semibold text-[#F5F0E8]">
+                  {initials}
+                </div>
+              )}
+              <div className="min-w-0">
+                <div className="font-mono text-[10px] uppercase tracking-wider text-[#53DCCB]">
+                  Google Signed In
+                </div>
+                <div className="truncate font-serif text-base font-semibold text-[#F5F0E8]">
+                  {session.name}
+                </div>
+              </div>
             </div>
-            <div className="mt-1 truncate font-serif text-base font-semibold text-[#F5F0E8]">
-              {session.name}
+            <div className="mt-2.5 truncate text-xs text-[#D8C9FF]/80">{session.role}</div>
+            <div className="truncate font-mono text-[10px] text-[#D8C9FF]/55">
+              {session.email}
             </div>
-            <div className="truncate text-xs text-[#D8C9FF]/70">{session.role}</div>
           </div>
 
           {/* App Workspaces */}

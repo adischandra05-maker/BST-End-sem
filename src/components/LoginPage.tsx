@@ -1,33 +1,27 @@
 import React, { useState } from 'react';
-import { ArrowRight, Eye, EyeOff, Lock, Mail, Sparkles, UserCheck } from 'lucide-react';
+import { ArrowRight, ShieldCheck, Sliders, UserCheck } from 'lucide-react';
+import { signInWithGoogleAccount } from '../firebase';
+import { AppViewId, UserRole, UserSession } from '../types/auth';
 import { REPORTING_PERIOD } from '../utils/csvLoader';
 import { BrandLogo } from './BrandLogo';
 import { Tactile3DButton } from './Tactile3DButton';
 
-export type AppViewId =
-  | 'constellation'
-  | 'overview'
-  | 'patterns'
-  | 'deep-dive'
-  | 'high-performers'
-  | 'hr-story'
-  | 'data-lab';
+export type { AppViewId, UserRole, UserSession };
 
-export interface UserSession {
-  name: string;
-  email: string;
-  role: 'HR Head' | 'People Analytics Lead' | 'Department Partner';
+export interface LoginLaunchPreferences {
+  role: UserRole;
   defaultView: AppViewId;
   enable3DButtons: boolean;
+  applyChoicesToExisting: boolean;
 }
 
 interface LoginPageProps {
   totalRecords: number;
-  onLogin: (session: UserSession) => void;
+  onBeforeGoogleSignIn: (prefs: LoginLaunchPreferences) => void;
 }
 
 const ROLES: {
-  id: UserSession['role'];
+  id: UserRole;
   label: string;
   subtitle: string;
 }[] = [
@@ -48,82 +42,96 @@ const ROLES: {
   },
 ];
 
-export const LoginPage: React.FC<LoginPageProps> = ({ totalRecords, onLogin }) => {
-  const [name, setName] = useState('Aarav Mehta');
-  const [email, setEmail] = useState('hr.head@constellation-observatory.edu');
-  const [password, setPassword] = useState('••••••••');
-  const [showPassword, setShowPassword] = useState(false);
-  const [role, setRole] = useState<UserSession['role']>('HR Head');
+function formatGoogleAuthError(err: unknown): string {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code?: unknown }).code)
+      : '';
+
+  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+    return 'Google sign-in popup was closed before completing authentication. Click Continue with Google to try again.';
+  }
+  if (code === 'auth/popup-blocked') {
+    return 'Your browser blocked the Google sign-in popup. Please allow popups for this site and click Continue with Google again.';
+  }
+  if (code === 'auth/unauthorized-domain') {
+    return 'This preview domain is not authorized in Firebase Authentication settings yet.';
+  }
+  if (code === 'auth/network-request-failed') {
+    return 'Network error while reaching Google authentication servers. Please check your connection and retry.';
+  }
+  return err instanceof Error && err.message
+    ? err.message
+    : 'Unable to complete Google Sign-In. Please try again.';
+}
+
+const GoogleMark: React.FC = () => (
+  <svg
+    viewBox="0 0 24 24"
+    className="h-5 w-5 shrink-0"
+    aria-hidden="true"
+  >
+    <path
+      fill="#4285F4"
+      d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+    />
+    <path
+      fill="#34A853"
+      d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
+    />
+    <path
+      fill="#FBBC05"
+      d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
+    />
+    <path
+      fill="#EA4335"
+      d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+    />
+  </svg>
+);
+
+export const LoginPage: React.FC<LoginPageProps> = ({
+  totalRecords,
+  onBeforeGoogleSignIn,
+}) => {
+  const [role, setRole] = useState<UserRole>('HR Head');
   const [defaultView, setDefaultView] = useState<AppViewId>('constellation');
   const [enable3DButtons, setEnable3DButtons] = useState(true);
-  const [rememberMe, setRememberMe] = useState(true);
+  const [hasCustomizedOptions, setHasCustomizedOptions] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [isEntering, setIsEntering] = useState(false);
+  const [isSigningIn, setIsSigningIn] = useState(false);
 
-  const completeSignIn = (chosenRole: UserSession['role'] = role) => {
-    const trimmedEmail = email.trim();
-    const trimmedName = name.trim() || 'HR Head';
-
-    if (!trimmedEmail || !trimmedEmail.includes('@')) {
-      setError('Please enter a valid institutional or corporate email address.');
-      return;
-    }
-    if (password.trim().length < 4) {
-      setError('Passcode must be at least 4 characters.');
-      return;
-    }
-
-    setError(null);
-    setIsEntering(true);
-
-    const session: UserSession = {
-      name: trimmedName,
-      email: trimmedEmail,
-      role: chosenRole,
-      defaultView,
-      enable3DButtons,
-    };
-
-    if (rememberMe) {
-      try {
-        localStorage.setItem('attritionlens_session', JSON.stringify(session));
-      } catch {
-        // Ignore storage quota errors
-      }
-    }
-
-    window.setTimeout(() => {
-      onLogin(session);
-    }, 340);
+  const handleSelectRole = (nextRole: UserRole) => {
+    setRole(nextRole);
+    setHasCustomizedOptions(true);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    completeSignIn(role);
+  const handleSelectView = (nextView: AppViewId) => {
+    setDefaultView(nextView);
+    setHasCustomizedOptions(true);
   };
 
-  const handleQuickDemo = () => {
-    setName('Dr. Ananya Sharma');
-    setEmail('hr.head@bennett-storytelling.edu');
-    setPassword('observatory2026');
-    setRole('HR Head');
+  const handleToggle3D = (checked: boolean) => {
+    setEnable3DButtons(checked);
+    setHasCustomizedOptions(true);
+  };
+
+  const handleGoogleSignIn = async () => {
     setError(null);
-    setIsEntering(true);
-    const session: UserSession = {
-      name: 'Dr. Ananya Sharma',
-      email: 'hr.head@bennett-storytelling.edu',
-      role: 'HR Head',
+    setIsSigningIn(true);
+    onBeforeGoogleSignIn({
+      role,
       defaultView,
       enable3DButtons,
-    };
+      applyChoicesToExisting: hasCustomizedOptions,
+    });
+
     try {
-      localStorage.setItem('attritionlens_session', JSON.stringify(session));
-    } catch {
-      // Ignore storage errors
+      await signInWithGoogleAccount();
+    } catch (err) {
+      setError(formatGoogleAuthError(err));
+      setIsSigningIn(false);
     }
-    window.setTimeout(() => {
-      onLogin(session);
-    }, 320);
   };
 
   return (
@@ -162,9 +170,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({ totalRecords, onLogin }) =
                 “Every departure leaves a pattern. Every pattern tells a story.”
               </p>
               <p className="text-sm leading-relaxed text-[#D8C9FF]/75">
-                Sign in to launch the interactive 3D workforce observatory, filter across{' '}
-                {totalRecords.toLocaleString()} synthetic employee records, and generate evidence-backed
-                Context → Insight → Action briefs.
+                Sign in with your Google account to enter the interactive 3D workforce observatory,
+                filter across {totalRecords.toLocaleString()} employee records, and generate
+                evidence-backed Context → Insight → Action briefs.
               </p>
             </div>
           </div>
@@ -190,212 +198,143 @@ export const LoginPage: React.FC<LoginPageProps> = ({ totalRecords, onLogin }) =
               <span className="text-[#D8C9FF]/35">·</span>
               <span>21 Validated Columns</span>
               <span className="text-[#D8C9FF]/35">·</span>
-              <span>Client-Side Privacy</span>
+              <span>Google Account Sync</span>
             </div>
           </div>
         </div>
 
-        {/* Right Interactive Login & Workspace Configuration Column (7 cols) */}
-        <div className="p-8 sm:p-10 lg:col-span-7">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h3 className="font-serif text-2xl font-semibold text-[#F5F0E8]">
-                Executive Sign In
-              </h3>
-              <p className="mt-1 text-xs text-[#D8C9FF]/70">
-                Select your analytical role and workspace launch preferences.
-              </p>
+        {/* Right Google Sign-In & Workspace Configuration Column (7 cols) */}
+        <div className="flex flex-col justify-between gap-6 p-8 sm:p-10 lg:col-span-7">
+          <div>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h3 className="font-serif text-2xl font-semibold text-[#F5F0E8]">
+                  Google Workspace Sign In
+                </h3>
+                <p className="mt-1 text-xs text-[#D8C9FF]/70">
+                  Authenticate securely with Google and choose your analytical perspective.
+                </p>
+              </div>
+              <div className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[#53DCCB]">
+                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                <span>Verified Google OAuth</span>
+              </div>
             </div>
 
-            <Tactile3DButton
-              variant="turquoise"
-              size="xs"
-              disable3D={!enable3DButtons}
-              onClick={handleQuickDemo}
-            >
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              1-Click Demo Access
-            </Tactile3DButton>
-          </div>
-
-          <form onSubmit={handleSubmit} className="mt-6 space-y-5">
-            {/* Role Selector */}
-            <div>
-              <label className="mb-2 block font-mono text-[11px] uppercase tracking-wider text-[#D8C9FF]/70">
-                1. Access Profile
-              </label>
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                {ROLES.map((r) => {
-                  const selected = role === r.id;
-                  return (
-                    <Tactile3DButton
-                      key={r.id}
-                      type="button"
-                      variant={selected ? 'violet' : 'surface'}
-                      size="sm"
-                      active={selected}
-                      disable3D={!enable3DButtons}
-                      onClick={() => setRole(r.id)}
-                      className="w-full justify-start text-left"
-                    >
-                      <UserCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      <span className="truncate">{r.label}</span>
-                    </Tactile3DButton>
-                  );
-                })}
-              </div>
-              <p className="mt-1.5 text-[11px] text-[#D8C9FF]/60">
-                {ROLES.find((r) => r.id === role)?.subtitle}
-              </p>
-            </div>
-
-            {/* Credentials Row */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label
-                  htmlFor="login-name"
-                  className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-[#D8C9FF]/70"
-                >
-                  Display Name
-                </label>
-                <input
-                  id="login-name"
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Your name"
-                  className="w-full rounded-xl border border-[#D8C9FF]/18 bg-[#101024] px-3.5 py-2.5 text-sm text-[#F5F0E8] placeholder-[#D8C9FF]/35 focus:border-[#9B70FF] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="login-email"
-                  className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-[#D8C9FF]/70"
-                >
-                  Work Email
-                </label>
-                <div className="relative">
-                  <Mail
-                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#D8C9FF]/45"
-                    aria-hidden="true"
-                  />
-                  <input
-                    id="login-email"
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="hr.head@company.com"
-                    className="w-full rounded-xl border border-[#D8C9FF]/18 bg-[#101024] py-2.5 pl-9 pr-3.5 text-sm text-[#F5F0E8] placeholder-[#D8C9FF]/35 focus:border-[#9B70FF] focus:outline-none"
-                  />
+            {/* Primary Real Google Sign-In Action */}
+            <div className="mt-6 rounded-2xl border border-[#D8C9FF]/16 bg-[#101024]/70 p-5">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="space-y-1">
+                  <div className="font-serif text-base font-semibold text-[#F5F0E8]">
+                    Sign in with Google Account
+                  </div>
+                  <p className="text-xs leading-relaxed text-[#D8C9FF]/65">
+                    Your Google identity and workspace preferences stay synced privately to your
+                    account.
+                  </p>
                 </div>
-              </div>
-            </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label
-                  htmlFor="login-password"
-                  className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-[#D8C9FF]/70"
+                <Tactile3DButton
+                  type="button"
+                  variant="primary"
+                  size="lg"
+                  disabled={isSigningIn}
+                  disable3D={!enable3DButtons}
+                  onClick={handleGoogleSignIn}
+                  className="shrink-0 shadow-[0_12px_32px_rgba(245,240,232,0.16)]"
                 >
-                  Observatory Passcode
-                </label>
-                <div className="relative">
-                  <Lock
-                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#D8C9FF]/45"
-                    aria-hidden="true"
-                  />
-                  <input
-                    id="login-password"
-                    type={showPassword ? 'text' : 'password'}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Enter passcode"
-                    className="w-full rounded-xl border border-[#D8C9FF]/18 bg-[#101024] py-2.5 pl-9 pr-10 text-sm text-[#F5F0E8] placeholder-[#D8C9FF]/35 focus:border-[#9B70FF] focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((v) => !v)}
-                    aria-label={showPassword ? 'Hide passcode' : 'Show passcode'}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#D8C9FF]/55 hover:text-[#F5F0E8] cursor-pointer"
-                  >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
+                  <GoogleMark />
+                  <span>{isSigningIn ? 'Connecting Google...' : 'Continue with Google'}</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Tactile3DButton>
               </div>
-
-              <div>
-                <label
-                  htmlFor="login-view"
-                  className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-[#D8C9FF]/70"
-                >
-                  Launch Workspace
-                </label>
-                <select
-                  id="login-view"
-                  value={defaultView}
-                  onChange={(e) => setDefaultView(e.target.value as AppViewId)}
-                  className="w-full rounded-xl border border-[#D8C9FF]/18 bg-[#101024] px-3.5 py-2.5 text-sm text-[#F5F0E8] focus:border-[#9B70FF] focus:outline-none"
-                >
-                  <option value="constellation">3D Human Constellation</option>
-                  <option value="overview">Workforce Overview (KPIs)</option>
-                  <option value="patterns">Patterns &amp; 4 Charts</option>
-                  <option value="high-performers">High-Performer Exits</option>
-                  <option value="hr-story">HR Story (Context-Insight-Action)</option>
-                  <option value="data-lab">Data Lab (Upload &amp; Exports)</option>
-                </select>
-              </div>
-            </div>
-
-            {/* Interactive Options Row */}
-            <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#D8C9FF]/12 bg-[#101024]/55 px-4 py-3 text-xs">
-              <label className="flex items-center gap-2.5 text-[#D8C9FF]/85 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={enable3DButtons}
-                  onChange={(e) => setEnable3DButtons(e.target.checked)}
-                  className="h-4 w-4 rounded accent-[#9B70FF]"
-                />
-                <span>Enable 3D tactile button tilt &amp; click bursts</span>
-              </label>
-
-              <label className="flex items-center gap-2 text-[#D8C9FF]/75 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={rememberMe}
-                  onChange={(e) => setRememberMe(e.target.checked)}
-                  className="h-4 w-4 rounded accent-[#53DCCB]"
-                />
-                <span>Keep signed in</span>
-              </label>
             </div>
 
             {error && (
               <div
                 role="alert"
-                className="rounded-xl border border-[#FF806E]/45 bg-[#FF806E]/12 px-4 py-2.5 text-xs text-[#FF806E]"
+                className="mt-4 rounded-xl border border-[#FF806E]/45 bg-[#FF806E]/12 px-4 py-2.5 text-xs text-[#FF806E]"
               >
                 {error}
               </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
-              <span className="text-[11px] text-[#D8C9FF]/55">
-                Synthetic academic workspace · No real PII stored
-              </span>
+            {/* Observatory Launch Options */}
+            <div className="mt-6 space-y-5">
+              <div>
+                <div className="mb-2 flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-[#D8C9FF]/70">
+                  <UserCheck className="h-3.5 w-3.5 text-[#9B70FF]" aria-hidden="true" />
+                  <span>1. Access Profile</span>
+                </div>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                  {ROLES.map((r) => {
+                    const selected = role === r.id;
+                    return (
+                      <Tactile3DButton
+                        key={r.id}
+                        type="button"
+                        variant={selected ? 'violet' : 'surface'}
+                        size="sm"
+                        active={selected}
+                        disable3D={!enable3DButtons}
+                        onClick={() => handleSelectRole(r.id)}
+                        className="w-full justify-start text-left"
+                      >
+                        <UserCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span className="truncate">{r.label}</span>
+                      </Tactile3DButton>
+                    );
+                  })}
+                </div>
+                <p className="mt-1.5 text-[11px] text-[#D8C9FF]/60">
+                  {ROLES.find((r) => r.id === role)?.subtitle}
+                </p>
+              </div>
 
-              <Tactile3DButton
-                type="submit"
-                variant="primary"
-                size="lg"
-                disabled={isEntering}
-                disable3D={!enable3DButtons}
-              >
-                {isEntering ? 'Opening Observatory...' : 'Sign In to AttritionLens'}
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Tactile3DButton>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="login-view"
+                    className="mb-1.5 flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-[#D8C9FF]/70"
+                  >
+                    <Sliders className="h-3.5 w-3.5 text-[#53DCCB]" aria-hidden="true" />
+                    <span>2. Launch Workspace</span>
+                  </label>
+                  <select
+                    id="login-view"
+                    value={defaultView}
+                    onChange={(e) => handleSelectView(e.target.value as AppViewId)}
+                    className="w-full rounded-xl border border-[#D8C9FF]/18 bg-[#101024] px-3.5 py-2.5 text-sm text-[#F5F0E8] focus:border-[#9B70FF] focus:outline-none"
+                  >
+                    <option value="constellation">3D Human Constellation</option>
+                    <option value="overview">Workforce Overview (KPIs)</option>
+                    <option value="patterns">Patterns &amp; 4 Charts</option>
+                    <option value="deep-dive">8-Factor Deep Dive</option>
+                    <option value="high-performers">High-Performer Exits</option>
+                    <option value="hr-story">HR Story (Context-Insight-Action)</option>
+                    <option value="data-lab">Data Lab (Upload &amp; Exports)</option>
+                  </select>
+                </div>
+
+                <div className="flex flex-col justify-end">
+                  <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-[#D8C9FF]/15 bg-[#101024]/55 px-4 py-2.5 text-xs text-[#D8C9FF]/85">
+                    <span>3D tactile button tilt &amp; clicks</span>
+                    <input
+                      type="checkbox"
+                      checked={enable3DButtons}
+                      onChange={(e) => handleToggle3D(e.target.checked)}
+                      className="h-4 w-4 rounded accent-[#9B70FF]"
+                    />
+                  </label>
+                </div>
+              </div>
             </div>
-          </form>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#D8C9FF]/12 pt-4 text-[11px] text-[#D8C9FF]/55">
+            <span>Returning users automatically load saved preferences unless customized above</span>
+            <span className="font-mono text-[#53DCCB]/85">Firebase Auth · Google</span>
+          </div>
         </div>
       </div>
     </div>

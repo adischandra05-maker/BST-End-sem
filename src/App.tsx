@@ -3,7 +3,15 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { onAuthStateChanged } from 'firebase/auth';
+import {
+  auth,
+  persistUserPreferences,
+  signOutGoogleAccount,
+  syncGoogleUserProfile,
+} from './firebase';
+import type { AppViewId, UserSession } from './types/auth';
 import { EmployeeRecord, FilterState } from './types/hr';
 import {
   exportFilteredCsv,
@@ -24,7 +32,9 @@ import {
   getFilterOptions,
 } from './utils/hrAnalytics';
 import { Ui3DProvider } from './context/Ui3DContext';
-import { AppViewId, LoginPage, UserSession } from './components/LoginPage';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { LoginLaunchPreferences, LoginPage } from './components/LoginPage';
+import { BrandLogo } from './components/BrandLogo';
 import { ObservatoryNav } from './components/ObservatoryNav';
 import { AppSidebar } from './components/AppSidebar';
 import { AppOptionsModal } from './components/AppOptionsModal';
@@ -43,25 +53,21 @@ const INITIAL_FILTERS: FilterState = {
   locations: [],
 };
 
-function readSavedSession(): UserSession | null {
-  try {
-    const raw = localStorage.getItem('attritionlens_session');
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as UserSession;
-    if (parsed && parsed.email && parsed.role) return parsed;
-    return null;
-  } catch {
-    return null;
-  }
-}
+const DEFAULT_LOGIN_PREFS: LoginLaunchPreferences = {
+  role: 'HR Head',
+  defaultView: 'constellation',
+  enable3DButtons: true,
+  applyChoicesToExisting: false,
+};
 
-export default function App() {
+function ObservatoryApp() {
   const initialRecords = useMemo(() => loadEmbeddedDataset(), []);
-  const [session, setSession] = useState<UserSession | null>(() => readSavedSession());
-  const [activeView, setActiveView] = useState<AppViewId>(
-    () => readSavedSession()?.defaultView ?? 'constellation'
-  );
+  const [authReady, setAuthReady] = useState(false);
+  const [session, setSession] = useState<UserSession | null>(null);
+  const [activeView, setActiveView] = useState<AppViewId>('constellation');
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const [authSyncError, setAuthSyncError] = useState<string | null>(null);
+  const pendingPrefsRef = useRef<LoginLaunchPreferences>(DEFAULT_LOGIN_PREFS);
 
   const [allRecords, setAllRecords] = useState<EmployeeRecord[]>(initialRecords);
   const [datasetName, setDatasetName] = useState<string>(
@@ -69,6 +75,52 @@ export default function App() {
   );
   const [isCustomDataset, setIsCustomDataset] = useState<boolean>(false);
   const [filters, setFilters] = useState<FilterState>(INITIAL_FILTERS);
+
+  useEffect(() => {
+    let active = true;
+
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (!active) return;
+
+      if (!user) {
+        setSession(null);
+        setAuthSyncError(null);
+        setAuthReady(true);
+        return;
+      }
+
+      setAuthReady(false);
+      setAuthSyncError(null);
+
+      try {
+        const syncedSession = await syncGoogleUserProfile(user, pendingPrefsRef.current);
+        pendingPrefsRef.current = DEFAULT_LOGIN_PREFS;
+        if (!active) return;
+        setSession(syncedSession);
+        setActiveView(syncedSession.defaultView);
+      } catch (err) {
+        if (!active) return;
+        setAuthSyncError(
+          err instanceof Error
+            ? err.message
+            : 'Failed to load your Google observatory profile.'
+        );
+      } finally {
+        if (active) {
+          setAuthReady(true);
+        }
+      }
+    });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, []);
+
+  if (authSyncError) {
+    throw new Error(authSyncError);
+  }
 
   const filterOptions = useMemo(() => getFilterOptions(allRecords), [allRecords]);
   const filteredRecords = useMemo(
@@ -175,32 +227,21 @@ export default function App() {
     });
   };
 
-  const handleLogin = (newSession: UserSession) => {
-    setSession(newSession);
-    setActiveView(newSession.defaultView);
-  };
-
-  const handleUpdateSession = (patch: Partial<UserSession>) => {
-    setSession((prev) => {
-      if (!prev) return prev;
-      const updated = { ...prev, ...patch };
-      try {
-        localStorage.setItem('attritionlens_session', JSON.stringify(updated));
-      } catch {
-        // Ignore storage errors
-      }
-      return updated;
+  const handleUpdateSession = (
+    patch: Partial<Pick<UserSession, 'role' | 'defaultView' | 'enable3DButtons'>>
+  ) => {
+    if (!session) return;
+    setSession((prev) => (prev ? { ...prev, ...patch } : prev));
+    void persistUserPreferences(session.uid, patch).catch((err) => {
+      setAuthSyncError(
+        err instanceof Error ? err.message : 'Unable to save workspace preferences.'
+      );
     });
   };
 
-  const handleSignOut = () => {
+  const handleSignOut = async () => {
     setOptionsOpen(false);
-    try {
-      localStorage.removeItem('attritionlens_session');
-    } catch {
-      // Ignore storage errors
-    }
-    setSession(null);
+    await signOutGoogleAccount();
   };
 
   const handleSelectView = (view: AppViewId) => {
@@ -208,10 +249,33 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  if (!authReady) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#101024] px-6 text-[#F5F0E8]">
+        <div className="flex flex-col items-center gap-4 rounded-3xl border border-[#D8C9FF]/16 bg-[#14132D]/90 px-10 py-9 text-center shadow-[0_24px_70px_rgba(6,6,20,0.85)]">
+          <BrandLogo size="lg" />
+          <div className="space-y-1">
+            <h1 className="font-serif text-2xl font-semibold text-[#F5F0E8]">
+              AttritionLens
+            </h1>
+            <p className="font-mono text-xs uppercase tracking-[0.18em] text-[#53DCCB]">
+              Verifying Google Session
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (!session) {
     return (
       <Ui3DProvider enable3DButtons={true}>
-        <LoginPage totalRecords={allRecords.length} onLogin={handleLogin} />
+        <LoginPage
+          totalRecords={allRecords.length}
+          onBeforeGoogleSignIn={(prefs) => {
+            pendingPrefsRef.current = prefs;
+          }}
+        />
       </Ui3DProvider>
     );
   }
@@ -344,5 +408,13 @@ export default function App() {
         />
       </div>
     </Ui3DProvider>
+  );
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <ObservatoryApp />
+    </ErrorBoundary>
   );
 }

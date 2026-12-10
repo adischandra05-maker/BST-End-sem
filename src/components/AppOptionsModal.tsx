@@ -1,6 +1,6 @@
 import React from 'react';
 import { Download, FileSpreadsheet, LogOut, RotateCcw, SlidersHorizontal, X } from 'lucide-react';
-import { AppViewId, UserSession } from './LoginPage';
+import { AppViewId, UserSession } from '../types/auth';
 import { REPORTING_PERIOD } from '../utils/csvLoader';
 import { Tactile3DButton } from './Tactile3DButton';
 
@@ -11,7 +11,9 @@ interface AppOptionsModalProps {
   isCustomDataset: boolean;
   filteredCount: number;
   onClose: () => void;
-  onUpdateSession: (patch: Partial<UserSession>) => void;
+  onUpdateSession: (
+    patch: Partial<Pick<UserSession, 'role' | 'defaultView' | 'enable3DButtons'>>
+  ) => void;
   onExportCsv: () => void;
   onExportPdf: () => void;
   onRestoreOriginal: () => void;
@@ -49,7 +51,7 @@ export const AppOptionsModal: React.FC<AppOptionsModalProps> = ({
                 App Options &amp; Workspace Preferences
               </h2>
               <p className="text-xs text-[#D8C9FF]/65">
-                Signed in as {session.name} · {session.role}
+                {session.name} ({session.email}) · {session.role}
               </p>
             </div>
           </div>
