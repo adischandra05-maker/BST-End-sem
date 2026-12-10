@@ -38,7 +38,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
     <section
       id="filters-bar"
       aria-label="Workforce population filters"
-      className="border-b border-[#D8C9FF]/12 bg-[#14132D]"
+      className="border-b border-[#D8C9FF]/12 bg-[#14132D] print:hidden"
     >
       <div className="mx-auto max-w-[1320px] px-4 py-3 sm:px-8">
         <div className="flex flex-wrap items-center justify-between gap-3">

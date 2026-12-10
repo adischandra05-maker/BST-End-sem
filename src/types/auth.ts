@@ -5,6 +5,7 @@ export type AppViewId =
   | 'deep-dive'
   | 'high-performers'
   | 'hr-story'
+  | 'report-generator'
   | 'data-lab';
 
 export type UserRole = 'HR Head' | 'People Analytics Lead' | 'Department Partner';

@@ -104,6 +104,7 @@ const ALLOWED_VIEWS: readonly AppViewId[] = [
   'deep-dive',
   'high-performers',
   'hr-story',
+  'report-generator',
   'data-lab',
 ];
 

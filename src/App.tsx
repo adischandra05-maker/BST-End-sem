@@ -45,6 +45,7 @@ import { WorkforcePatterns } from './components/WorkforcePatterns';
 import { DeparturePatterns } from './components/DeparturePatterns';
 import { HighPerformerAnalysis } from './components/HighPerformerAnalysis';
 import { HrStorySection } from './components/HrStorySection';
+import { ExecutiveReportGenerator } from './components/ExecutiveReportGenerator';
 import { DataLabSection } from './components/DataLabSection';
 
 const INITIAL_FILTERS: FilterState = {
@@ -358,6 +359,22 @@ function ObservatoryApp() {
                   story={story}
                   filters={filters}
                   onDownloadPdf={handleExportPdf}
+                  onOpenReportStudio={() => handleSelectView('report-generator')}
+                />
+              )}
+
+              {activeView === 'report-generator' && (
+                <ExecutiveReportGenerator
+                  session={session}
+                  datasetName={datasetName}
+                  filters={filters}
+                  kpis={kpis}
+                  departmentMetrics={departmentMetrics}
+                  overtimeMetrics={overtimeMetrics}
+                  exitReasonsData={exitReasonsData}
+                  matrix={matrix}
+                  highPerformerStats={highPerformerStats}
+                  story={story}
                 />
               )}
 
@@ -372,11 +389,12 @@ function ObservatoryApp() {
                   onRestoreOriginal={handleRestoreOriginal}
                   onExportCsv={handleExportCsv}
                   onExportPdf={handleExportPdf}
+                  onOpenReportStudio={() => handleSelectView('report-generator')}
                 />
               )}
             </main>
 
-            <footer className="border-t border-[#D8C9FF]/12 bg-[#0B0B1A] py-5">
+            <footer className="border-t border-[#D8C9FF]/12 bg-[#0B0B1A] py-5 print:hidden">
               <div className="mx-auto flex max-w-[1320px] flex-col justify-between gap-2 px-4 text-xs text-[#D8C9FF]/65 sm:flex-row sm:items-center sm:px-8">
                 <div>
                   <span className="font-serif font-medium text-[#F5F0E8]">

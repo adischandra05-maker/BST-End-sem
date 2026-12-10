@@ -5,6 +5,7 @@ import {
   BarChart3,
   BookOpen,
   Database,
+  FileText,
   LogOut,
   Orbit,
   SlidersHorizontal,
@@ -69,6 +70,12 @@ const APP_VIEWS: {
     icon: BookOpen,
   },
   {
+    id: 'report-generator',
+    label: 'Executive Report',
+    shortLabel: 'Report',
+    icon: FileText,
+  },
+  {
     id: 'data-lab',
     label: 'Data Lab & Exports',
     shortLabel: 'Data Lab',
@@ -96,7 +103,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
       {/* Mobile / Tablet Compact Horizontal View Bar */}
       <nav
         aria-label="Workspace views"
-        className="flex items-center gap-2 overflow-x-auto border-b border-[#D8C9FF]/12 bg-[#121129] px-4 py-2.5 lg:hidden"
+        className="flex items-center gap-2 overflow-x-auto border-b border-[#D8C9FF]/12 bg-[#121129] px-4 py-2.5 lg:hidden print:hidden"
       >
         {APP_VIEWS.map((item) => {
           const Icon = item.icon;
@@ -119,7 +126,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
       {/* Desktop App Sidebar Rail */}
       <aside
         aria-label="App workspace navigation"
-        className="hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col lg:justify-between lg:border-r lg:border-[#D8C9FF]/12 lg:bg-[#121129] lg:p-5"
+        className="hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col lg:justify-between lg:border-r lg:border-[#D8C9FF]/12 lg:bg-[#121129] lg:p-5 print:hidden"
       >
         <div className="space-y-6">
           {/* Active Google User Session Card */}

@@ -27,6 +27,7 @@ interface DataLabSectionProps {
   onRestoreOriginal: () => void;
   onExportCsv: () => void;
   onExportPdf: () => void;
+  onOpenReportStudio?: () => void;
 }
 
 export const DataLabSection: React.FC<DataLabSectionProps> = ({
@@ -39,6 +40,7 @@ export const DataLabSection: React.FC<DataLabSectionProps> = ({
   onRestoreOriginal,
   onExportCsv,
   onExportPdf,
+  onOpenReportStudio,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -282,15 +284,28 @@ export const DataLabSection: React.FC<DataLabSectionProps> = ({
                       </p>
                     </div>
                   </div>
-                  <Tactile3DButton
-                    variant="primary"
-                    size="sm"
-                    onClick={onExportPdf}
-                    className="mt-4 w-full"
-                  >
-                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                    Download HR Story PDF
-                  </Tactile3DButton>
+                  <div className="mt-4 flex flex-col gap-2.5">
+                    <Tactile3DButton
+                      variant="primary"
+                      size="sm"
+                      onClick={onExportPdf}
+                      className="w-full"
+                    >
+                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                      Quick Story PDF
+                    </Tactile3DButton>
+                    {onOpenReportStudio && (
+                      <Tactile3DButton
+                        variant="violet"
+                        size="sm"
+                        onClick={onOpenReportStudio}
+                        className="w-full"
+                      >
+                        <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                        Customize Full Report (with Charts)
+                      </Tactile3DButton>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>

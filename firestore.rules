@@ -79,6 +79,7 @@ service cloud.firestore {
           'deep-dive',
           'high-performers',
           'hr-story',
+          'report-generator',
           'data-lab'
         ]
         && data.enable3DButtons is bool

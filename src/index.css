@@ -109,3 +109,11 @@
     animation: none;
   }
 }
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #181830 !important;
+  }
+}
+

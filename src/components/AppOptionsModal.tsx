@@ -107,6 +107,7 @@ export const AppOptionsModal: React.FC<AppOptionsModalProps> = ({
                 <option value="deep-dive">8-Factor Deep Dive</option>
                 <option value="high-performers">High-Performer Exits</option>
                 <option value="hr-story">HR Story Brief</option>
+                <option value="report-generator">Executive Report Generator</option>
                 <option value="data-lab">Data Lab</option>
               </select>
             </div>

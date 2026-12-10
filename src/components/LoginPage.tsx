@@ -312,6 +312,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                     <option value="deep-dive">8-Factor Deep Dive</option>
                     <option value="high-performers">High-Performer Exits</option>
                     <option value="hr-story">HR Story (Context-Insight-Action)</option>
+                    <option value="report-generator">Executive Report Generator</option>
                     <option value="data-lab">Data Lab (Upload &amp; Exports)</option>
                   </select>
                 </div>

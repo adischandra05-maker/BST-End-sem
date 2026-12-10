@@ -14,8 +14,8 @@ const TOP_VIEWS: { id: AppViewId; label: string }[] = [
   { id: 'constellation', label: 'Constellation' },
   { id: 'overview', label: 'Overview' },
   { id: 'patterns', label: 'Patterns' },
-  { id: 'high-performers', label: 'High Performers' },
   { id: 'hr-story', label: 'HR Story' },
+  { id: 'report-generator', label: 'Report Studio' },
 ];
 
 export const ObservatoryNav: React.FC<ObservatoryNavProps> = ({
@@ -24,7 +24,7 @@ export const ObservatoryNav: React.FC<ObservatoryNavProps> = ({
   onOpenOptions,
 }) => {
   return (
-    <header className="sticky top-0 z-40 border-b border-[#D8C9FF]/12 bg-[#101024]/95">
+    <header className="sticky top-0 z-40 border-b border-[#D8C9FF]/12 bg-[#101024]/95 print:hidden">
       <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-8 px-4 py-2.5 sm:px-6">
         {/* Zone 1: Generated Logo + Single-Line Wordmark */}
         <button

@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, Download } from 'lucide-react';
+import { AlertTriangle, Download, FileText } from 'lucide-react';
 import { FilterState, HrStoryData } from '../types/hr';
 import { formatFilterSummary } from '../utils/hrAnalytics';
 import { Tactile3DButton } from './Tactile3DButton';
@@ -8,12 +8,14 @@ interface HrStorySectionProps {
   story: HrStoryData;
   filters: FilterState;
   onDownloadPdf: () => void;
+  onOpenReportStudio?: () => void;
 }
 
 export const HrStorySection: React.FC<HrStorySectionProps> = ({
   story,
   filters,
   onDownloadPdf,
+  onOpenReportStudio,
 }) => {
   return (
     <section
@@ -35,10 +37,18 @@ export const HrStorySection: React.FC<HrStorySectionProps> = ({
             </p>
           </div>
 
-          <Tactile3DButton variant="primary" size="md" onClick={onDownloadPdf}>
-            <Download className="h-4 w-4" aria-hidden="true" />
-            Download HR Story PDF
-          </Tactile3DButton>
+          <div className="flex flex-wrap items-center gap-3">
+            {onOpenReportStudio && (
+              <Tactile3DButton variant="violet" size="md" onClick={onOpenReportStudio}>
+                <FileText className="h-4 w-4" aria-hidden="true" />
+                Open Report Studio
+              </Tactile3DButton>
+            )}
+            <Tactile3DButton variant="primary" size="md" onClick={onDownloadPdf}>
+              <Download className="h-4 w-4" aria-hidden="true" />
+              Download HR Story PDF
+            </Tactile3DButton>
+          </div>
         </div>
 
         {/* Small Sample Caution Banner */}
