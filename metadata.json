@@ -1,0 +1,6 @@
+{
+  "name": "AttritionLens — The Human Constellation",
+  "description": "Interactive 3D HR intelligence observatory and Context-Insight-Action business storytelling application analyzing employee attrition.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
